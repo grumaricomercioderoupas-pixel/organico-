@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "social": "node social.mjs"
+    "social": "node social.mjs",
+    "painel": "node painel.mjs"
   },
   "dependencies": {
     "playwright": "1.62.1"
