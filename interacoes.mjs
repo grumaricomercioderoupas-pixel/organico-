@@ -1,12 +1,14 @@
 export const networks = {
   instagram: {
     origin: 'https://www.instagram.com',
+    login: '/accounts/login/',
     post: /^\/(?:p|reel)\/[\w-]+\/?$/,
     profile: /^\/[\w.]+\/?$/,
     editor: 'textarea',
   },
   tiktok: {
     origin: 'https://www.tiktok.com',
+    login: '/login',
     post: /^\/@[\w.]+\/video\/\d+\/?$/,
     profile: /^\/@[\w.]+\/?$/,
     editor: '[contenteditable="true"]',

@@ -29,6 +29,7 @@ h1{font-size:clamp(30px,5vw,55px);letter-spacing:-.06em;line-height:1.04;margin:
 .choice{display:flex;align-items:center;gap:10px;cursor:pointer;border:1px solid var(--line);border-radius:7px;padding:10px 11px;background:var(--surface)}
 .choice:has(input:checked){border-color:#9aaa36}.choice input{accent-color:var(--lime);height:16px;width:16px;margin:0}
 .comment{display:grid;gap:5px;font-size:13px}.comment[hidden]{display:none}.account-field{display:grid;gap:5px;font-size:13px}.account-field input,textarea{font:inherit;min-width:0;width:100%;border:1px solid var(--line);color:var(--ink);background:var(--background);padding:8px;border-radius:7px;}textarea{min-height:76px;resize:vertical}
+.handle-entry{display:flex;align-items:center;min-width:0;border:1px solid var(--line);border-radius:7px;background:var(--background);color:var(--ink);padding-left:9px}.handle-entry input{border:0;background:transparent}.handle-entry input:focus-visible{outline:0}.handle-entry:focus-within{outline:2px solid var(--lime);outline-offset:2px}
 .run{display:grid;grid-template-columns:1fr auto;gap:7px}.button{border-radius:7px;padding:9px 12px;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
 .primary{background:var(--lime);border-color:var(--lime);color:var(--dark)}.button:disabled{opacity:.46;cursor:default}.progress{font-size:13px;color:var(--muted);margin:1px 0 0;min-height:2.9em}
 .browser{display:flex;flex-direction:column;min-height:570px}
@@ -56,8 +57,8 @@ h1{font-size:clamp(30px,5vw,55px);letter-spacing:-.06em;line-height:1.04;margin:
   <div class="layout">
     <section class="actions" aria-labelledby="actions-title">
       <h2 id="actions-title">Contas e ações</h2>
-      <label class="account-field">Seu @<input id="account-handle" type="text" placeholder="@sua_conta" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-      <label class="account-field">@ da conta-alvo<input id="target-handle" type="text" placeholder="@conta_alvo" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      <label class="account-field">Seu @<span class="handle-entry"><span aria-hidden="true">@</span><input id="account-handle" type="text" placeholder="sua_conta" maxlength="41" autocomplete="off" autocapitalize="none" spellcheck="false"></span></label>
+      <label class="account-field">@ da conta-alvo<span class="handle-entry"><span aria-hidden="true">@</span><input id="target-handle" type="text" placeholder="conta_alvo" maxlength="41" autocomplete="off" autocapitalize="none" spellcheck="false"></span></label>
       <fieldset><legend>Escolha o que executar</legend>
         <label class="choice"><input type="checkbox" value="Curtir"> Curtir</label>
         <label class="choice"><input type="checkbox" value="Comentar" id="comment-option"> Comentar</label>
@@ -96,5 +97,6 @@ h1{font-size:clamp(30px,5vw,55px);letter-spacing:-.06em;line-height:1.04;margin:
   <p class="notes" id="mode-note">Neste esboço, conexão e execução são simuladas.</p>
 </main>
 </div>
+<link rel="stylesheet" href="desktop.css">
 <script src="interacao.js"></script>
 </body></html>

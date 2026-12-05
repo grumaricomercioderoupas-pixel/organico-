@@ -13,6 +13,7 @@ const history = byId('run-history');
 const interactedAccounts = new Set();
 const liveToken = location.hostname === '127.0.0.1' && location.hash.slice(1);
 const liveMode = /^[a-f0-9]{64}$/.test(liveToken || '');
+const embedded = liveMode && window.socialDesktop;
 const api = '/api/' + platform.toLowerCase() + '/';
 const headers = { 'X-Social-Agent-Token': liveToken, 'Content-Type': 'application/json' };
 const verify = byId('verify');
@@ -42,11 +43,11 @@ function form() {
 
 function promptFor({ account, target, actions }) {
   if (!account) return 'Preencha o seu @ para começar.';
-  if (!connected) return liveMode ? 'Clique em Conectar conta para abrir a janela de login.' : 'Clique em Conectar conta para iniciar a simulação.';
-  if (liveMode && !liveState.ready) return 'Faça login na janela aberta e clique em Verificar login.';
+  if (!connected) return liveMode ? 'Clique em Conectar conta.' : 'Clique em Conectar conta para iniciar a simulação.';
+  if (liveMode && !liveState.ready) return embedded ? 'Entre no quadro e clique em Verificar login.' : 'Faça login na janela aberta e clique em Verificar login.';
   if (!target) return 'Preencha o @ da conta-alvo.';
   if (target.toLowerCase() === account.toLowerCase()) return 'Escolha uma conta-alvo diferente da sua.';
-  if (!actions.length) return 'Escolha as ações que deseja simular.';
+  if (!actions.length) return liveMode ? 'Escolha as ações que deseja executar.' : 'Escolha as ações que deseja simular.';
   if (actions.includes('Comentar') && !comment.value.trim()) return 'Escreva o comentário.';
   return '';
 }
@@ -73,7 +74,7 @@ function render() {
   connect.disabled = pending || (liveMode && (running || liveState.blocked)) || (!connected && !account);
   verify.hidden = !liveMode || !connected || liveState.ready;
   verify.disabled = pending;
-  preview.hidden = !liveMode || !liveState.ready || !previewUrl;
+  preview.hidden = !liveMode || Boolean(embedded) || !liveState.ready || !previewUrl;
   accountInput.disabled = connected;
   targetInput.disabled = running;
   choiceInputs.forEach(input => { input.disabled = running; });
@@ -167,7 +168,7 @@ function showLiveState(state) {
   liveState = state;
   connected = Boolean(state.account);
   running = Boolean(state.running);
-  if (connected) accountInput.value = '@' + state.account;
+  if (connected) accountInput.value = state.account;
   const encodedHistory = JSON.stringify(state.history || []);
   if (encodedHistory !== lastHistory) {
     history.replaceChildren();
@@ -207,7 +208,7 @@ async function refreshLive() {
       const state = await response.json();
       if (!pending) showLiveState(state);
 
-      if (state.ready) {
+      if (state.ready && !embedded) {
         const snapshot = await fetch(api + 'preview', { headers });
         if (snapshot.ok && liveState.ready) {
           const source = URL.createObjectURL(await snapshot.blob());
@@ -233,8 +234,26 @@ async function refreshLive() {
 }
 
 verify.addEventListener('click', () => send('verify'));
+if (embedded) {
+  document.documentElement.dataset.desktop = 'true';
+  const viewport = document.querySelector('.viewport');
+  const toolbar = document.createElement('div');
+  toolbar.className = 'browser-controls';
+  toolbar.append(connect, verify);
+  document.querySelector('.browser-status').prepend(toolbar);
+  document.querySelector('.viewport-actions').hidden = true;
+  const syncBrowserBounds = () => {
+    const { x, y, width, height } = viewport.getBoundingClientRect();
+    embedded.resizeBrowser({ x, y, width, height });
+  };
+  new ResizeObserver(syncBrowserBounds).observe(document.querySelector('.browser'));
+  new ResizeObserver(syncBrowserBounds).observe(viewport);
+  window.addEventListener('resize', syncBrowserBounds);
+  window.addEventListener('scroll', syncBrowserBounds);
+  requestAnimationFrame(syncBrowserBounds);
+}
 if (liveMode) {
-  byId('mode-note').textContent = 'Modo local experimental. Curtidas e comentários usam a primeira publicação visível do perfil-alvo. O contador registra apenas mudanças confirmadas.';
+  byId('mode-note').textContent = 'Curtidas e comentários usam a primeira publicação visível do perfil-alvo. O contador registra apenas mudanças confirmadas.';
   refreshLive();
 }
 render();

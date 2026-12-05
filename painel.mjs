@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { assertDestination, interact, networks, profilePath } from './interacoes.mjs';
 
@@ -19,11 +20,14 @@ const files = new Map([
   ['/Esboco-Instagram.html', 'text/html;charset=utf-8'],
   ['/Esboco-TikTok.html', 'text/html;charset=utf-8'],
   ['/interacao.js', 'text/javascript;charset=utf-8'],
+  ['/desktop.css', 'text/css;charset=utf-8'],
   ['/assets/ya-estudio.jpg', 'image/jpeg'],
 ]);
 
 let connection;
 let connecting = false;
+let desktop;
+let origin;
 
 function lookup(platform) {
   if (!Object.hasOwn(networks, platform)) throw new Error('Rede inválida.');
@@ -41,19 +45,31 @@ async function openSession(platform, account) {
   if (connecting || connection) throw new Error('Desconecte a rede atual antes de abrir outra sessão.');
   connecting = true;
   let context;
+  let openingDesktop = false;
   try {
-    const profile = join(homedir(), '.social-agent-ai', platform);
-    context = await chromium.launchPersistentContext(profile, { headless: false });
-    const page = context.pages()[0] ?? await context.newPage();
+    let page;
+    if (desktop) {
+      openingDesktop = true;
+      const marker = origin + '/quadro#' + randomBytes(16).toString('hex');
+      page = await desktop.create(platform, marker);
+    } else {
+      const profile = join(homedir(), '.social-agent-ai', platform);
+      context = await chromium.launchPersistentContext(profile, { headless: false });
+      page = context.pages()[0] ?? await context.newPage();
+    }
     page.setDefaultTimeout(7000);
-    await page.goto(network.origin, { waitUntil: 'domcontentloaded', timeout: 15000 });
-    connection = { context, page, network, platform, account, ready: false, running: false,
-      stop: false, history: [], accounts: new Set(), target: '', status: 'Faça login na janela aberta e clique em Verificar login.' };
-    context.once('close', () => {
-      if (connection?.context === context) connection = undefined;
+    const entry = desktop ? new URL(network.login, network.origin).href : network.origin;
+    await page.goto(entry, { waitUntil: 'domcontentloaded', timeout: 15000 });
+    connection = { page, network, platform, account, ready: false, running: false,
+      stop: false, history: [], accounts: new Set(), target: '',
+      close: desktop ? () => desktop.close() : () => context.close(),
+      status: desktop ? 'Entre no quadro e clique em Verificar login.' : 'Faça login na janela aberta e clique em Verificar login.' };
+    page.once('close', () => {
+      if (connection?.page === page) connection = undefined;
     });
   } catch (error) {
-    await context?.close();
+    if (openingDesktop) await desktop.close();
+    else await context?.close();
     throw error;
   } finally {
     connecting = false;
@@ -167,7 +183,8 @@ async function command(platform, body) {
       if (session.running) session.status = 'Pausando antes da próxima ação…';
     } else if (body.command === 'disconnect') {
       if (session.running) throw new Error('Pause e aguarde o fim da ação atual.');
-      await session.context.close();
+      await session.close();
+      if (connection === session) connection = undefined;
     } else {
       throw new Error('Comando inválido.');
     }
@@ -195,6 +212,10 @@ const server = createServer(async (request, response) => {
   }
   const pathname = new URL(request.url, 'http://' + host).pathname;
   try {
+    if (request.method === 'GET' && pathname === '/quadro' && desktop) {
+      response.writeHead(200, { 'Content-Type': 'text/html;charset=utf-8' }).end('<!doctype html><title>Navegador integrado</title>');
+      return;
+    }
     if (request.method === 'GET' && files.has(pathname)) {
       const data = await readFile(new URL('./esbocos' + pathname, import.meta.url));
       response.writeHead(200, { 'Content-Type': files.get(pathname) }).end(data);
@@ -210,7 +231,7 @@ const server = createServer(async (request, response) => {
     const [, platform, operation] = route;
     if (request.method === 'GET' && operation === 'preview') {
       const session = getConnection(platform);
-      if (!session.ready || new URL(session.page.url()).origin !== session.network.origin) {
+      if (desktop || !session.ready || new URL(session.page.url()).origin !== session.network.origin) {
         response.writeHead(404).end();
         return;
       }
@@ -231,18 +252,32 @@ const server = createServer(async (request, response) => {
   }
 });
 
-server.listen(0, '127.0.0.1', () => {
-  const origin = 'http://127.0.0.1:' + server.address().port;
+export async function startPanel(embedded) {
+  desktop = embedded;
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      server.removeListener('error', reject);
+      resolve();
+    });
+  });
+  origin = 'http://127.0.0.1:' + server.address().port;
+  const urls = {
+    instagram: origin + '/Esboco-Instagram.html#' + token,
+    tiktok: origin + '/Esboco-TikTok.html#' + token,
+  };
+  return { urls, close: () => server.close() };
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const { urls } = await startPanel();
   console.log('Abra o link da rede que deseja usar e mantenha este terminal aberto.');
-  const urls = {};
-  for (const platform of ['Instagram', 'TikTok']) {
-    urls[platform.toLowerCase()] = origin + '/Esboco-' + platform + '.html#' + token;
-    console.log(platform + '   ' + urls[platform.toLowerCase()]);
-  }
+  console.log('Instagram   ' + urls.instagram);
+  console.log('TikTok   ' + urls.tiktok);
   const open = urls[process.argv[2]];
   if (open && process.platform === 'win32') {
     execFile('rundll32.exe', ['url.dll,FileProtocolHandler', open], error => {
       if (error) console.log('Abra o endereço da rede no navegador.');
     });
   }
-});
+}

@@ -4,9 +4,13 @@
   "private": true,
   "scripts": {
     "social": "node social.mjs",
-    "painel": "node painel.mjs"
+    "painel": "node painel.mjs",
+    "desktop": "node desktop.mjs"
   },
   "dependencies": {
     "playwright": "1.62.1"
+  },
+  "devDependencies": {
+    "electron": "45.6.1"
   }
 }

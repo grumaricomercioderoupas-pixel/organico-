@@ -13,13 +13,15 @@ Projeto para testar interação no Instagram e no TikTok com a conta do próprio
 
 Abra `esbocos/Esboco-Instagram.html` ou `esbocos/Esboco-TikTok.html` no navegador. Mantenha a pasta `esbocos/assets` junto dos HTMLs para carregar a imagem. As páginas demonstram conta própria, conta-alvo, seguir, deixar de seguir, curtir, comentar, início, pausa e contador por conta. A conexão e as ações mostradas nos esboços são simuladas.
 
-## Painel local experimental
+## Painel de Windows com navegador integrado
 
-No Windows, abra `Abrir-painel.cmd`. O computador precisa ter Node.js 22 ou superior. Escolha Instagram ou TikTok e mantenha o terminal aberto. Na primeira execução, o iniciador baixa as dependências e o Chromium. Também é possível rodar o painel com `npm run painel` depois da instalação descrita abaixo.
+Extraia todo o ZIP para Windows 64 bits e abra `Abrir-Instagram.cmd` ou `Abrir-TikTok.cmd`. O pacote portátil inclui o Node.js, o Electron e a biblioteca de automação.
 
-Preencha seu @ e clique em **Conectar conta**. Faça login na janela oficial da rede e clique em **Verificar login** no painel. Preencha o @ da conta-alvo, selecione as ações e clique em **Iniciar**. Curtidas e comentários usam a primeira publicação visível do perfil-alvo. **Pausar** interrompe a fila antes da próxima ação.
+Digite seu nome de usuário no campo **Seu @** e clique em **Conectar conta**. Entre na página oficial dentro do quadro do painel. Clique em **Verificar login**, preencha o nome do perfil-alvo e selecione as ações. **Iniciar** fica disponível depois da verificação da conta e do preenchimento dos campos exigidos.
 
-O painel mostra a janela da rede em imagens atualizadas e registra o resultado de cada ação. O contador registra cada conta uma vez por sessão, somente quando a plataforma mostra uma mudança confirmada. Se a página não mostrar o controle ou o resultado esperado, o painel informa isso. O painel ainda precisa de validação com sessões reais das duas redes.
+As sessões do Instagram e do TikTok ficam separadas. Curtidas e comentários usam a primeira publicação visível do perfil-alvo. O histórico distingue ações confirmadas e ações sem confirmação. O contador soma cada perfil uma vez por sessão. **Pausar** interrompe a fila antes da próxima ação.
+
+No código-fonte, instale as dependências com `npm install` e rode `npm run desktop -- instagram` ou `npm run desktop -- tiktok`.
 
 ## Motor experimental
 
