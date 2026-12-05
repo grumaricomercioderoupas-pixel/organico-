@@ -1,0 +1,11 @@
+{
+  "name": "social-agent-ai",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "social": "node social.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.62.1"
+  }
+}

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TikTok | Studio B. Niemeyer</title>
+<style>
+:root{color-scheme:dark;--background:#151410;--panel:#1e1d17;--surface:#26251e;--line:#403e32;--ink:#f6f4ea;--muted:#b7b5a6;--lime:#dbf044;--gold:#e9be72;--dark:#242600}
+*{box-sizing:border-box}body{margin:0;background:var(--background);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+button,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit}button:focus-visible,a:focus-visible,textarea:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.shell{max-width:1390px;margin:auto;padding:30px clamp(18px,4vw,58px) 46px}
+.course{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.brand{font-size:13px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}.brand::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--lime);margin-right:9px;vertical-align:2px}
+.hero{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) min(48%,400px);align-items:stretch;margin:23px 0 17px;border:1px solid #68512d;border-radius:12px;background:#1b1810}
+.hero-title{position:relative;display:flex;flex-direction:column;justify-content:center;isolation:isolate;overflow:hidden;padding:clamp(24px,5vw,68px);background:radial-gradient(ellipse at 31% 105%,#3e4619 0,transparent 65%),radial-gradient(ellipse at 88% 0%,#362612 0,transparent 67%),#1b1810}
+.hero-title::before,.hero-title::after{content:"";position:absolute;z-index:-1;pointer-events:none;width:115%;height:36%;left:-14%;border-radius:50%;transform:rotate(-12deg)}
+.hero-title::before{bottom:-5%;border-top:1px solid #e5bc688f;box-shadow:0 -8px 28px #c8912a32}
+.hero-title::after{bottom:-12%;border-top:2px solid #deef62bf;box-shadow:0 -5px 25px #a3cd4266}
+.hero-art{margin:0;position:relative;aspect-ratio:941/905;overflow:hidden;background:#251d12}
+.hero-portrait{display:block;width:100%;height:auto}
+.eyebrow{color:var(--gold);font-size:12px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+h1{font-size:clamp(34px,6vw,66px);letter-spacing:-.06em;line-height:1.04;margin:6px 0 0;text-shadow:0 3px 24px #151410}
+.hero-title h1::after{content:"";display:block;width:84px;height:2px;margin-top:15px;background:linear-gradient(90deg,var(--gold),var(--lime),transparent)}
+.hero-pitch{max-width:35ch;margin:16px 0 0;color:var(--ink);font-size:clamp(14px,2vw,18px);line-height:1.5}
+.hero-pitch strong{display:block;color:var(--lime);font-weight:750}
+.layout{display:grid;grid-template-columns:minmax(233px,270px) minmax(0,1fr);gap:16px}
+.actions,.browser{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.actions{display:flex;flex-direction:column;padding:18px;gap:12px}h2{margin:0;font-size:16px}fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}legend{padding:0;margin:0 0 9px;color:var(--muted);font-size:13px}
+.choice{display:flex;align-items:center;gap:10px;cursor:pointer;border:1px solid var(--line);border-radius:7px;padding:10px 11px;background:var(--surface)}
+.choice:has(input:checked){border-color:#9aaa36}.choice input{accent-color:var(--lime);height:16px;width:16px;margin:0}
+.comment{display:grid;gap:5px;font-size:13px}.comment[hidden]{display:none}textarea{min-height:76px;border:1px solid var(--line);color:var(--ink);background:var(--background);padding:8px;border-radius:7px;resize:vertical}
+.run{display:grid;grid-template-columns:1fr auto;gap:7px}.button{border-radius:7px;padding:9px 12px;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.primary{background:var(--lime);border-color:var(--lime);color:var(--dark)}.button:disabled{opacity:.46;cursor:default}.progress{font-size:13px;color:var(--muted);margin:1px 0 0;min-height:2.9em}
+.browser{display:flex;flex-direction:column;min-height:475px}
+.browser-head{padding:12px 15px;display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+.connection{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted)}.connection::before{content:"";width:7px;height:7px;border-radius:50%;background:#b4a775}
+.connection.ready::before{background:var(--lime)}
+.address{padding:12px 15px;background:var(--surface);border-bottom:1px solid var(--line);font-family:ui-monospace,monospace;color:var(--muted);font-size:13px}
+.viewport{display:grid;place-items:center;flex:1;padding:24px;background:repeating-linear-gradient(135deg,#171813,#171813 12px,#191a15 12px,#191a15 13px);text-align:center}
+.viewport-card{max-width:375px;padding:24px}.browser-mark{display:grid;place-items:center;margin:0 auto 14px;width:46px;height:36px;border:2px solid var(--lime);border-radius:6px;color:var(--lime);font-size:19px}
+.viewport p{color:var(--muted);margin:8px 0 17px}.notes{color:var(--muted);font-size:13px;margin:15px 0 0}
+@media(max-width:675px){.layout{grid-template-columns:1fr}.browser{min-height:340px}.actions{order:1}.hero{grid-template-columns:1fr}.hero-title{min-height:140px}.hero-art{width:100%;max-width:400px;justify-self:center}}
+</style>
+</head>
+<body><div class="shell">
+<header class="course">
+  <strong class="brand">Studio B. Niemeyer</strong>
+</header>
+<main>
+  <div class="hero">
+    <div class="hero-title"><div class="eyebrow">Interação orgânica automatizada</div><h1 id="module-title">TikTok</h1>
+      <p class="hero-pitch"><strong>Suba seu negócio de nível.</strong> Alcance o público certo e venda mais com interação orgânica.</p>
+    </div>
+    <figure class="hero-art"><img class="hero-portrait" width="941" height="1672" alt="Yá com um sorriso leve no estúdio, ao lado do letreiro Interação Orgânica Automatizada" src="assets/ya-estudio.jpg"></figure>
+  </div>
+  <div class="layout">
+    <section class="actions" aria-labelledby="actions-title">
+      <h2 id="actions-title">Ações</h2>
+      <fieldset><legend>Escolha o que executar</legend>
+        <label class="choice"><input type="checkbox" value="Curtir"> Curtir</label>
+        <label class="choice"><input type="checkbox" value="Comentar" id="comment-option"> Comentar</label>
+        <label class="choice"><input type="checkbox" value="Seguir"> Seguir</label>
+      </fieldset>
+      <label class="comment" id="comment-field" hidden>Texto do comentário<textarea id="comment-text" placeholder="Escreva o comentário"></textarea></label>
+      <div class="run">
+        <button class="button primary" id="start" disabled>Iniciar</button>
+        <button class="button" id="pause" disabled>Pausar</button>
+      </div>
+      <p class="progress" id="progress" aria-live="polite">Conecte a conta para começar.</p>
+    </section>
+    <section class="browser" aria-labelledby="browser-title">
+      <header class="browser-head"><h2 id="browser-title">Navegador integrado</h2><span class="connection" id="connection">Conta desconectada</span></header>
+      <div class="address" id="address">https://www.tiktok.com</div>
+      <div class="viewport">
+        <div class="viewport-card">
+          <div class="browser-mark" aria-hidden="true">↗</div>
+          <h2 id="viewport-title">O TikTok abre aqui</h2>
+          <p id="viewport-copy">O aluno entra na própria conta e acompanha as ações nesta janela.</p>
+          <button class="button primary" id="connect">Conectar conta</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <p class="notes">Neste esboço, conexão e execução são simuladas.</p>
+</main>
+</div>
+<script>
+const session = { connected: false, choices: [], comment: '', running: false, paused: false };
+const platform = document.getElementById('module-title').textContent;
+const byId = id => document.getElementById(id);
+const choices = Array.from(document.querySelectorAll('.choice input'));
+function render() {
+  byId('connection').textContent = session.connected ? 'Sessão simulada' : 'Conta desconectada';
+  byId('connection').classList.toggle('ready', session.connected);
+  byId('viewport-title').textContent = session.connected ? 'Área da conta no ' + platform : 'O TikTok abre aqui';
+  byId('viewport-copy').textContent = session.connected ? 'Na versão instalada, a sessão fica no computador de cada aluno.' : 'O aluno entra na própria conta e acompanha as ações nesta janela.';
+  byId('connect').textContent = session.connected ? 'Desconectar' : 'Conectar conta';
+  choices.forEach(input => {
+    input.checked = session.choices.includes(input.value);
+    input.disabled = session.running;
+  });
+  const wantsComment = session.choices.includes('Comentar');
+  byId('comment-field').hidden = !wantsComment;
+  byId('comment-text').value = session.comment;
+  byId('comment-text').disabled = session.running;
+  byId('start').disabled = session.running || !session.connected || !session.choices.length || (wantsComment && !session.comment.trim());
+  byId('pause').disabled = !session.running;
+  byId('progress').textContent = session.running ? 'Em execução simulada: ' + session.choices.join(', ') + '.'
+    : session.paused ? 'Execução pausada.'
+    : session.connected ? 'Escolha as ações que deseja executar.'
+    : 'Conecte a conta para começar.';
+}
+choices.forEach(input => input.addEventListener('change', () => {
+  session.choices = choices.filter(choice => choice.checked).map(choice => choice.value);
+  render();
+}));
+byId('comment-text').addEventListener('input', event => {
+  session.comment = event.target.value;
+  byId('start').disabled = !session.connected || !event.target.value.trim();
+});
+byId('connect').addEventListener('click', () => {
+  session.connected = !session.connected;
+  session.running = false;
+  session.paused = false;
+  render();
+});
+byId('start').addEventListener('click', () => {
+  session.running = true;
+  session.paused = false;
+  render();
+});
+byId('pause').addEventListener('click', () => {
+  session.running = false;
+  session.paused = true;
+  render();
+});
+render();
+</script>
+</body></html>
