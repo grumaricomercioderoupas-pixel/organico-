@@ -36,10 +36,12 @@ function visibleButton(page, label) {
 
 export async function interact(page, network, action, comment, account) {
   const content = page.locator('main, [role="main"]').filter({ visible: true });
+  await content.first().waitFor({ state: 'visible' });
   if (await content.count() !== 1) throw new Error('Área principal da página ausente ou ambígua.');
 
   if (action === 'comentar') {
     const editor = content.locator(network.editor).filter({ visible: true });
+    await editor.first().waitFor({ state: 'visible' });
     if (await editor.count() !== 1) throw new Error('Campo de comentário ausente ou ambíguo.');
     const publish = visibleButton(content, interactionLabels.publicar);
     const posted = content.getByText(comment, { exact: true }).filter({ visible: true });
@@ -71,6 +73,7 @@ export async function interact(page, network, action, comment, account) {
   const after = unfollow ? interactionLabels.seguir : reflectedLabels[action];
   const control = visibleButton(content, before);
   const result = visibleButton(content, after);
+  await control.or(result).first().waitFor({ state: 'visible' });
   const [controlCount, resultCount] = await Promise.all([control.count(), result.count()]);
   if (controlCount === 0 && resultCount === 1) return 'unchanged';
   if (controlCount !== 1 || resultCount !== 0) throw new Error('Controle ausente ou ambíguo na página aberta.');

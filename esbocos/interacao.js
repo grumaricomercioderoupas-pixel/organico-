@@ -46,9 +46,10 @@ function form() {
 function promptFor({ account, target, actions }) {
   if (!account) return 'Preencha o seu @ para começar.';
   if (!connected) return liveMode ? 'Clique em Conectar conta.' : 'Clique em Conectar conta para iniciar a simulação.';
-  if (liveMode && !liveState.ready) return embedded ? 'Entre no quadro e clique em Verificar login.' : 'Faça login na janela aberta e clique em Verificar login.';
   if (!target) return 'Preencha o @ da conta-alvo.';
-  if (target.toLowerCase() === account.toLowerCase()) return 'Escolha uma conta-alvo diferente da sua.';
+  if (target.toLowerCase() === account.toLowerCase() && actions.some(action => ['Seguir', 'Deixar de seguir'].includes(action))) {
+    return 'Para seguir ou deixar de seguir, escolha outro perfil.';
+  }
   if (!actions.length) return liveMode ? 'Escolha as ações que deseja executar.' : 'Escolha as ações que deseja simular.';
   if (actions.includes('Comentar') && !comment.value.trim()) return 'Escreva o comentário.';
   return '';
@@ -85,7 +86,7 @@ function render() {
   start.disabled = running || pending || Boolean(prompt);
   pause.disabled = !running || pending;
   arrangeBrowserControls?.();
-  byId('progress').textContent = status || (liveMode && liveState.status) || prompt ||
+  byId('progress').textContent = status || (running && liveState.status) || prompt || (liveMode && liveState.status) ||
     (liveMode ? 'Pronto para iniciar.' : 'Pronto para iniciar a simulação.');
 }
 
@@ -284,15 +285,7 @@ if (embedded) {
     else if (!connected) connect.click();
   });
   const syncBrowserBounds = () => {
-    const frame = viewport.getBoundingClientRect();
-    if (platform !== 'Instagram') {
-      embedded.resizeBrowser({ x: frame.x, y: frame.y, width: frame.width, height: frame.height });
-      return;
-    }
-    const y = Math.max(0, frame.top);
-    const height = Math.max(0, Math.min(window.innerHeight, frame.bottom) - y);
-    const width = Math.min(frame.width, 418, Math.floor(height * 0.72));
-    const x = frame.left + (frame.width - width) / 2;
+    const { x, y, width, height } = viewport.getBoundingClientRect();
     embedded.resizeBrowser({ x, y, width, height });
   };
   new ResizeObserver(syncBrowserBounds).observe(document.querySelector('.browser'));

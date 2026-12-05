@@ -62,7 +62,7 @@ async function openSession(platform, account) {
     connection = { page, network, platform, account, ready: false, running: false,
       stop: false, history: [], accounts: new Set(), target: '',
       close: desktop ? () => desktop.close() : () => context.close(),
-      status: desktop ? 'Entre no quadro e clique em Verificar login.' : 'Faça login na janela aberta e clique em Verificar login.' };
+      status: desktop ? 'Entre na sua conta dentro do quadro. O login será conferido ao iniciar.' : 'Entre na sua conta na janela aberta. O login será conferido ao iniciar.' };
     page.once('close', () => {
       if (connection?.page === page) connection = undefined;
     });
@@ -75,46 +75,56 @@ async function openSession(platform, account) {
   }
 }
 
-async function verifyAccount(session) {
-  const { page, network, account } = session;
-  if (new URL(page.url()).origin !== network.origin) throw new Error('Volte para a página oficial da rede na janela aberta.');
-  const profile = page.getByRole('link', { name: /^(meu perfil|perfil|ver perfil|profile|view profile)$/i });
-  const links = await profile.evaluateAll(elements => elements.map(element => element.href));
+async function hasOwnProfileLink({ page, network, account }) {
+  if (new URL(page.url()).origin !== network.origin) return false;
+  const label = /^(meu perfil|perfil|ver perfil|profile|view profile)$/i;
+  const avatar = page.locator('nav, [role="navigation"]').locator('a[href]').filter({
+    has: page.getByRole('img', { name: label }),
+  });
+  const links = await page.getByRole('link', { name: label }).or(avatar)
+    .filter({ visible: true }).evaluateAll(elements => elements.map(element => element.href));
   const expected = profilePath(network, account).toLowerCase();
-  const matches = links.some(link => {
+  return links.some(link => {
     const url = new URL(link);
     return url.origin === network.origin && url.pathname.replace(/\/$/, '').toLowerCase() === expected;
   });
-  if (matches) return;
+}
 
-  // Studio's creator menu can omit the direct profile link used by the public site.
-  if (network.studio && new URL(page.url()).pathname.startsWith(network.studio)) {
-    const creatorProfile = new URL(profilePath(network, account), network.origin);
-    const studio = new URL(network.studio, network.origin);
-    let ownsProfile = false;
-    try {
-      await page.goto(creatorProfile.href, { waitUntil: 'domcontentloaded', timeout: 15000 });
-      const edit = page.getByRole('button', { name: /^(editar perfil|edit profile)$/i })
-        .or(page.getByRole('link', { name: /^(editar perfil|edit profile)$/i })).first();
-      try {
-        await edit.waitFor({ state: 'visible', timeout: 3500 });
-        assertDestination(page, creatorProfile);
-        ownsProfile = true;
-      } catch (error) {
-        if (error.name !== 'TimeoutError') throw error;
-      }
-    } finally {
-      await page.goto(studio.href, { waitUntil: 'domcontentloaded', timeout: 15000 });
-    }
-    if (ownsProfile) return;
+async function verifyAccount(session) {
+  const { page, network, account } = session;
+  const current = new URL(page.url());
+  if (current.origin !== network.origin) throw new Error('Volte para a rede no navegador integrado.');
+  if (await hasOwnProfileLink(session)) return;
+
+  // The profile link may be hidden behind an avatar or a Studio menu.
+  const profile = new URL(profilePath(network, account.toLowerCase()), network.origin);
+  let ownsProfile = false;
+  const visitProfile = current.pathname.replace(/\/$/, '').toLowerCase() !== profile.pathname;
+  try {
+    if (visitProfile) await page.goto(profile.href, { waitUntil: 'domcontentloaded', timeout: 15000 });
+    const label = /^(editar perfil|edit profile)$/i;
+    const edit = page.getByRole('button', { name: label }).or(page.getByRole('link', { name: label })).first();
+    await edit.waitFor({ state: 'visible', timeout: 4500 });
+    const active = new URL(page.url());
+    ownsProfile = active.origin === profile.origin && active.pathname.replace(/\/$/, '').toLowerCase() === profile.pathname;
+  } catch (error) {
+    if (error.name !== 'TimeoutError') throw error;
+  } finally {
+    if (visitProfile) await page.goto(current.href, { waitUntil: 'domcontentloaded', timeout: 15000 });
   }
-  throw new Error('O painel ainda não identificou o seu @ na sessão. Confira o login e o nome do perfil.');
+  if (!ownsProfile) throw new Error('Entre na sua conta no navegador integrado e confira se o seu @ está correto.');
 }
 
 async function findPost(session, target) {
   const { page, network, platform } = session;
-  const links = await page.getByRole('main').locator('a[href]').filter({ visible: true })
-    .evaluateAll(elements => elements.map(element => element.href));
+  const selector = platform === 'tiktok' ? 'a[href*="/video/"]' : 'a[href*="/p/"], a[href*="/reel/"]';
+  const posts = page.getByRole('main').locator(selector).filter({ visible: true });
+  try {
+    await posts.first().waitFor({ state: 'visible', timeout: 5500 });
+  } catch (error) {
+    if (error.name !== 'TimeoutError') throw error;
+  }
+  const links = await posts.evaluateAll(elements => elements.map(element => element.href));
   for (const link of links) {
     const url = new URL(link);
     if (url.origin !== network.origin || !network.post.test(url.pathname)) continue;
@@ -131,19 +141,24 @@ function log(session, action, target, result) {
 
 async function run(session, target, requested, comment) {
   const { page, network, account } = session;
-  if (!session.ready || session.running) throw new Error('Verifique o login e aguarde a ação atual.');
-  if (typeof target !== 'string' || !handlePattern.test(target) || target.toLowerCase() === account.toLowerCase()) throw new Error('Informe um @ de destino diferente da sua conta.');
+  if (session.running) throw new Error('Aguarde a ação atual.');
+  if (typeof target !== 'string' || !handlePattern.test(target)) throw new Error('Informe o @ da conta-alvo.');
   if (!Array.isArray(requested) || !requested.length || requested.some(action => !Object.hasOwn(actions, action))) throw new Error('Escolha uma ação válida.');
+  if (target.toLowerCase() === account.toLowerCase() && requested.some(action => ['Seguir', 'Deixar de seguir'].includes(action))) {
+    throw new Error('Para seguir ou deixar de seguir, escolha outro perfil.');
+  }
   if (requested.includes('Seguir') && requested.includes('Deixar de seguir')) throw new Error('Escolha seguir ou deixar de seguir.');
   if (requested.includes('Comentar') && (typeof comment !== 'string' || !comment.trim() || comment.length > 1000)) throw new Error('Preencha um comentário de até 1.000 caracteres.');
 
-  const targetUrl = new URL(profilePath(network, target), network.origin);
+  const targetUrl = new URL(profilePath(network, target.toLowerCase()), network.origin);
   session.running = true;
   session.stop = false;
   session.target = target;
   session.status = 'Verificando sua conta…';
   try {
+    session.ready = false;
     await verifyAccount(session);
+    session.ready = true;
     let post;
     for (const action of new Set(requested)) {
       if (session.stop) break;
@@ -264,6 +279,13 @@ const server = createServer(async (request, response) => {
       const data = await session.page.screenshot({ type: 'jpeg', quality: 55, timeout: 1500 });
       response.writeHead(200, { 'Content-Type': 'image/jpeg' }).end(data);
       return;
+    }
+    if (request.method === 'GET' && operation === 'status') {
+      const active = connection;
+      if (active?.platform === platform && !active.ready && !active.running && await hasOwnProfileLink(active).catch(() => false)) {
+        active.ready = true;
+        active.status = 'Conta reconhecida. Escolha o alvo e as ações.';
+      }
     }
     const data = request.method === 'GET' && operation === 'status' ? status(platform)
       : request.method === 'POST' && operation === 'command' ? await command(platform, await readCommand(request))

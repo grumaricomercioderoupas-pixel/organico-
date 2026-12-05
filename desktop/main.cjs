@@ -20,7 +20,7 @@ if (!app.requestSingleInstanceLock()) {
 let window;
 let guest;
 let bounds;
-let guestPlatform;
+let closingGuest;
 
 function openWindow() {
   window = new BrowserWindow({
@@ -40,20 +40,35 @@ function openWindow() {
   });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());
-  window.on('closed', () => {
-    closeGuest();
-    window = undefined;
+  window.on('close', event => {
+    if (!guest && !closingGuest) return;
+    event.preventDefault();
+    void closeGuest().finally(() => {
+      if (window && !window.isDestroyed()) window.close();
+    });
   });
+  window.on('closed', () => { window = undefined; });
   window.loadURL(panelUrl.href);
 }
 
 function closeGuest() {
-  if (!guest) return;
+  if (!guest) return closingGuest ?? Promise.resolve();
   const closing = guest;
+  const contents = closing.webContents;
   guest = undefined;
-  guestPlatform = undefined;
   if (window && !window.isDestroyed()) window.contentView.removeChildView(closing);
-  if (!closing.webContents.isDestroyed()) closing.webContents.close({ waitForBeforeUnload: false });
+  closingGuest = (async () => {
+    try {
+      if (!contents.isDestroyed()) {
+        contents.session.flushStorageData();
+        await contents.session.cookies.flushStore();
+      }
+    } finally {
+      if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false });
+    }
+  })().catch(error => console.error('Falha ao gravar a sessão:', error.message))
+    .finally(() => { closingGuest = undefined; });
+  return closingGuest;
 }
 
 function sizeGuest() {
@@ -66,10 +81,7 @@ function sizeGuest() {
   guest.setVisible(width > 0 && height > 0);
   if (!width || !height) return;
   guest.setBounds({ x, y, width, height });
-  if (guestPlatform === 'instagram') {
-    const zoom = Math.max(0.45, Math.min(0.85, width / 440, height / 640));
-    if (Math.abs(guest.webContents.getZoomFactor() - zoom) > 0.01) guest.webContents.setZoomFactor(zoom);
-  }
+  if (guest.webContents.getZoomFactor() !== 1) guest.webContents.setZoomFactor(1);
 }
 
 ipcMain.on('painel:limites', (event, rectangle) => {
@@ -92,7 +104,7 @@ function allowedNavigation(url, platform) {
 
 globalThis.integratedBrowser = {
   async create(platform, marker) {
-    if (!window || window.isDestroyed() || guest || !['instagram', 'tiktok'].includes(platform)) {
+    if (!window || window.isDestroyed() || guest || closingGuest || !['instagram', 'tiktok'].includes(platform)) {
       throw new Error('O quadro do navegador está indisponível.');
     }
     const waiting = new URL(marker);
@@ -109,7 +121,6 @@ globalThis.integratedBrowser = {
       },
     });
     guest = current;
-    guestPlatform = platform;
     const contents = current.webContents;
     contents.session.setPermissionRequestHandler((_contents, _permission, done) => done(false));
     contents.session.setPermissionCheckHandler(() => false);
@@ -132,7 +143,7 @@ globalThis.integratedBrowser = {
     try {
       await contents.loadURL(marker);
     } catch (error) {
-      closeGuest();
+      await closeGuest();
       throw error;
     }
   },
