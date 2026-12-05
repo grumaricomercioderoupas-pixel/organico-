@@ -8,7 +8,8 @@ export const networks = {
   },
   tiktok: {
     origin: 'https://www.tiktok.com',
-    login: '/login',
+    login: '/tiktokstudio',
+    studio: '/tiktokstudio',
     post: /^\/@[\w.]+\/video\/\d+\/?$/,
     profile: /^\/@[\w.]+\/?$/,
     editor: '[contenteditable="true"]',

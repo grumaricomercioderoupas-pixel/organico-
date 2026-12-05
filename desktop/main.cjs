@@ -20,6 +20,7 @@ if (!app.requestSingleInstanceLock()) {
 let window;
 let guest;
 let bounds;
+let guestPlatform;
 
 function openWindow() {
   window = new BrowserWindow({
@@ -50,6 +51,7 @@ function closeGuest() {
   if (!guest) return;
   const closing = guest;
   guest = undefined;
+  guestPlatform = undefined;
   if (window && !window.isDestroyed()) window.contentView.removeChildView(closing);
   if (!closing.webContents.isDestroyed()) closing.webContents.close({ waitForBeforeUnload: false });
 }
@@ -62,7 +64,12 @@ function sizeGuest() {
   const width = Math.max(0, Math.min(maxWidth - x, Math.floor(bounds.x + bounds.width) - x));
   const height = Math.max(0, Math.min(maxHeight - y, Math.floor(bounds.y + bounds.height) - y));
   guest.setVisible(width > 0 && height > 0);
-  if (width && height) guest.setBounds({ x, y, width, height });
+  if (!width || !height) return;
+  guest.setBounds({ x, y, width, height });
+  if (guestPlatform === 'instagram') {
+    const zoom = Math.max(0.45, Math.min(0.85, width / 440, height / 640));
+    if (Math.abs(guest.webContents.getZoomFactor() - zoom) > 0.01) guest.webContents.setZoomFactor(zoom);
+  }
 }
 
 ipcMain.on('painel:limites', (event, rectangle) => {
@@ -102,12 +109,14 @@ globalThis.integratedBrowser = {
       },
     });
     guest = current;
+    guestPlatform = platform;
     const contents = current.webContents;
     contents.session.setPermissionRequestHandler((_contents, _permission, done) => done(false));
     contents.session.setPermissionCheckHandler(() => false);
     const blockOutside = (event, url) => {
       if (event.isMainFrame !== false && !allowedNavigation(event.url ?? url, platform)) event.preventDefault();
     };
+    contents.on('did-finish-load', sizeGuest);
     contents.on('will-navigate', blockOutside);
     contents.on('will-redirect', blockOutside);
     contents.setWindowOpenHandler(({ url }) => {

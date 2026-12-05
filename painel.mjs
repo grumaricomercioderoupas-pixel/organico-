@@ -20,7 +20,6 @@ const files = new Map([
   ['/Esboco-Instagram.html', 'text/html;charset=utf-8'],
   ['/Esboco-TikTok.html', 'text/html;charset=utf-8'],
   ['/interacao.js', 'text/javascript;charset=utf-8'],
-  ['/desktop.css', 'text/css;charset=utf-8'],
   ['/assets/ya-estudio.jpg', 'image/jpeg'],
 ]);
 
@@ -58,7 +57,7 @@ async function openSession(platform, account) {
       page = context.pages()[0] ?? await context.newPage();
     }
     page.setDefaultTimeout(7000);
-    const entry = desktop ? new URL(network.login, network.origin).href : network.origin;
+    const entry = desktop || network.studio ? new URL(network.login, network.origin).href : network.origin;
     await page.goto(entry, { waitUntil: 'domcontentloaded', timeout: 15000 });
     connection = { page, network, platform, account, ready: false, running: false,
       stop: false, history: [], accounts: new Set(), target: '',
@@ -86,7 +85,30 @@ async function verifyAccount(session) {
     const url = new URL(link);
     return url.origin === network.origin && url.pathname.replace(/\/$/, '').toLowerCase() === expected;
   });
-  if (!matches) throw new Error('O painel ainda não identificou o seu @ na sessão. Volte ao início da rede e confira o login.');
+  if (matches) return;
+
+  // Studio's creator menu can omit the direct profile link used by the public site.
+  if (network.studio && new URL(page.url()).pathname.startsWith(network.studio)) {
+    const creatorProfile = new URL(profilePath(network, account), network.origin);
+    const studio = new URL(network.studio, network.origin);
+    let ownsProfile = false;
+    try {
+      await page.goto(creatorProfile.href, { waitUntil: 'domcontentloaded', timeout: 15000 });
+      const edit = page.getByRole('button', { name: /^(editar perfil|edit profile)$/i })
+        .or(page.getByRole('link', { name: /^(editar perfil|edit profile)$/i })).first();
+      try {
+        await edit.waitFor({ state: 'visible', timeout: 3500 });
+        assertDestination(page, creatorProfile);
+        ownsProfile = true;
+      } catch (error) {
+        if (error.name !== 'TimeoutError') throw error;
+      }
+    } finally {
+      await page.goto(studio.href, { waitUntil: 'domcontentloaded', timeout: 15000 });
+    }
+    if (ownsProfile) return;
+  }
+  throw new Error('O painel ainda não identificou o seu @ na sessão. Confira o login e o nome do perfil.');
 }
 
 async function findPost(session, target) {

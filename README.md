@@ -17,7 +17,7 @@ Abra `esbocos/Esboco-Instagram.html` ou `esbocos/Esboco-TikTok.html` no navegado
 
 Extraia todo o ZIP para Windows 64 bits e abra `Abrir-Instagram.cmd` ou `Abrir-TikTok.cmd`. O pacote portátil inclui o Node.js, o Electron e a biblioteca de automação.
 
-Digite seu nome de usuário no campo **Seu @** e clique em **Conectar conta**. Entre na página oficial dentro do quadro do painel. Clique em **Verificar login**, preencha o nome do perfil-alvo e selecione as ações. **Iniciar** fica disponível depois da verificação da conta e do preenchimento dos campos exigidos.
+Digite seu nome de usuário no campo **Seu @** e clique em **Conectar conta**. Entre na página oficial dentro do quadro do painel. A opção TikTok abre o TikTok Studio. Clique em **Verificar login**, preencha o nome do perfil-alvo e selecione as ações. **Iniciar** fica disponível depois da verificação da conta e do preenchimento dos campos exigidos.
 
 As sessões do Instagram e do TikTok ficam separadas. Curtidas e comentários usam a primeira publicação visível do perfil-alvo. O histórico distingue ações confirmadas e ações sem confirmação. O contador soma cada perfil uma vez por sessão. **Pausar** interrompe a fila antes da próxima ação.
 

@@ -1,7 +1,7 @@
 const byId = id => document.getElementById(id);
 const platform = byId('module-title').textContent;
 const address = byId('address');
-const platformUrl = address.textContent.trim();
+const platformUrl = new URL(address.textContent.trim());
 const accountInput = byId('account-handle');
 const targetInput = byId('target-handle');
 const comment = byId('comment-text');
@@ -22,6 +22,8 @@ let liveState = {};
 let pending = false;
 let previewUrl;
 let lastHistory = '';
+let openingBrowser = false;
+let arrangeBrowserControls;
 
 let connected = false;
 let running = false;
@@ -29,7 +31,7 @@ let status = '';
 let nextStep;
 
 function readHandle(input) {
-  const handle = input.value.trim().replace(/^@/, '');
+  const handle = input.value.trim().replace(/^@+\s*/, '');
   return /^(?=.*[a-z0-9_])[a-z0-9_.]+$/i.test(handle) ? handle : '';
 }
 
@@ -65,8 +67,8 @@ function render() {
     ? (target ? 'Conta-alvo: @' + target : 'Preencha o @ da conta-alvo.')
     : 'Preencha o @ da conta que vai interagir.';
   address.textContent = connected && target
-    ? platformUrl + (platform === 'TikTok' ? '/@' : '/') + target
-    : platformUrl;
+    ? platformUrl.origin + (platform === 'TikTok' ? '/@' : '/') + target
+    : platformUrl.href;
   byId('account-count').textContent = liveMode
     ? 'Contas com interação confirmada: ' + (liveState.count || 0)
     : 'Contas interagidas na simulação: ' + interactedAccounts.size;
@@ -82,6 +84,7 @@ function render() {
   comment.disabled = running;
   start.disabled = running || pending || Boolean(prompt);
   pause.disabled = !running || pending;
+  arrangeBrowserControls?.();
   byId('progress').textContent = status || (liveMode && liveState.status) || prompt ||
     (liveMode ? 'Pronto para iniciar.' : 'Pronto para iniciar a simulação.');
 }
@@ -122,8 +125,24 @@ function refresh() {
   render();
 }
 
-accountInput.addEventListener('input', refresh);
-targetInput.addEventListener('input', refresh);
+for (const field of [accountInput, targetInput]) {
+  field.addEventListener('focus', () => {
+    if (!field.value) field.value = '@';
+  });
+  field.addEventListener('input', () => {
+    const value = field.value;
+    const next = '@' + value.trimStart().replace(/^@+\s*/, '');
+    if (next !== value) {
+      const cursor = (field.selectionStart ?? value.length) + next.length - value.length;
+      field.value = next;
+      field.setSelectionRange(Math.max(1, cursor), Math.max(1, cursor));
+    }
+    refresh();
+  });
+  field.addEventListener('blur', () => {
+    if (field.value === '@') field.value = '';
+  });
+}
 comment.addEventListener('input', refresh);
 choiceInputs.forEach(input => input.addEventListener('change', () => {
   if (input.checked && ['Seguir', 'Deixar de seguir'].includes(input.value)) {
@@ -168,7 +187,7 @@ function showLiveState(state) {
   liveState = state;
   connected = Boolean(state.account);
   running = Boolean(state.running);
-  if (connected) accountInput.value = state.account;
+  if (connected) accountInput.value = '@' + state.account;
   const encodedHistory = JSON.stringify(state.history || []);
   if (encodedHistory !== lastHistory) {
     history.replaceChildren();
@@ -183,6 +202,7 @@ function showLiveState(state) {
 async function send(command, values = {}) {
   if (pending) return;
   pending = true;
+  openingBrowser = command === 'connect';
   status = '';
   render();
   try {
@@ -196,6 +216,7 @@ async function send(command, values = {}) {
     status = error.message;
   } finally {
     pending = false;
+    openingBrowser = false;
     render();
   }
 }
@@ -235,15 +256,43 @@ async function refreshLive() {
 
 verify.addEventListener('click', () => send('verify'));
 if (embedded) {
-  document.documentElement.dataset.desktop = 'true';
   const viewport = document.querySelector('.viewport');
+  const controls = document.querySelector('.viewport-actions');
+  const openNetwork = controls.querySelector('a');
   const toolbar = document.createElement('div');
-  toolbar.className = 'browser-controls';
-  toolbar.append(connect, verify);
-  document.querySelector('.browser-status').prepend(toolbar);
-  document.querySelector('.viewport-actions').hidden = true;
+  toolbar.className = controls.className;
+  toolbar.style.justifyContent = 'flex-start';
+  let controlsDocked = false;
+  arrangeBrowserControls = () => {
+    const dock = openingBrowser || connected;
+    if (dock === controlsDocked) return;
+    controlsDocked = dock;
+    if (dock) {
+      toolbar.append(connect, verify);
+      document.querySelector('.browser-status').prepend(toolbar);
+      controls.hidden = true;
+      document.querySelector('.layout').scrollIntoView({ block: 'start' });
+    } else {
+      controls.prepend(connect, verify);
+      controls.hidden = false;
+      toolbar.remove();
+    }
+  };
+  openNetwork.addEventListener('click', event => {
+    event.preventDefault();
+    if (!readHandle(accountInput)) accountInput.focus();
+    else if (!connected) connect.click();
+  });
   const syncBrowserBounds = () => {
-    const { x, y, width, height } = viewport.getBoundingClientRect();
+    const frame = viewport.getBoundingClientRect();
+    if (platform !== 'Instagram') {
+      embedded.resizeBrowser({ x: frame.x, y: frame.y, width: frame.width, height: frame.height });
+      return;
+    }
+    const y = Math.max(0, frame.top);
+    const height = Math.max(0, Math.min(window.innerHeight, frame.bottom) - y);
+    const width = Math.min(frame.width, 418, Math.floor(height * 0.72));
+    const x = frame.left + (frame.width - width) / 2;
     embedded.resizeBrowser({ x, y, width, height });
   };
   new ResizeObserver(syncBrowserBounds).observe(document.querySelector('.browser'));
@@ -253,7 +302,7 @@ if (embedded) {
   requestAnimationFrame(syncBrowserBounds);
 }
 if (liveMode) {
-  byId('mode-note').textContent = 'Curtidas e comentários usam a primeira publicação visível do perfil-alvo. O contador registra apenas mudanças confirmadas.';
+  byId('mode-note').textContent = 'Modo local experimental. Curtidas e comentários usam a primeira publicação visível do perfil-alvo. O contador registra apenas mudanças confirmadas.';
   refreshLive();
 }
 render();
